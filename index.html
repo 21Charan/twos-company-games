@@ -28,10 +28,12 @@
   .games{grid-template-columns:minmax(0,1fr);gap:34px}
   .game p{min-height:0}
   .game button{flex:1}
+  #home header strong{font-size:17px}
+  #code{font-size:15px;padding:0 16px;white-space:nowrap}
 }
 </style>
 <div id="home">
-  <header><strong>Two's Company Games</strong><button id="code" hidden>Enter a code</button></header>
+  <header><strong>Two's Company Games</strong><button id="code" hidden>Join with a code</button></header>
   <div class="hero"><h1>Three games for two</h1><p>Share one screen, or play on your own phones.</p>
     <p id="open" hidden><span></span><button>Join</button></p></div>
   <main class="games">
@@ -47,57 +49,91 @@
 #score span{display:flex;align-items:center;gap:8px}
 #score span:first-child{justify-content:flex-end}
 #score i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#score div{text-align:center}
+#score small{display:block;color:var(--mute);font-size:13px;font-weight:600;margin-top:3px}
 #score strong{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 #stage{display:grid;place-items:center;position:relative}
 #c{display:block;border-radius:22px}
-#say{padding:12px 16px 18px;text-align:center;font-size:18px;font-weight:600;min-height:56px}
-#end{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center}
+#foot{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:10px;padding:12px 16px 16px}
+#say{justify-self:center;text-align:center;font-size:18px;font-weight:700;padding:9px 20px;border-radius:999px;min-height:44px}
+#say[data-seat="0"]{background:#d63c26;color:#fff}
+#say[data-seat="1"]{background:var(--yellow);color:#2b2000}
+#say.wait{background:var(--soft);color:var(--mute)}
+#end,#how{position:absolute;inset:0;display:grid;place-items:center;padding:8px 16px;overflow:auto}
+#end{text-align:center}
+#how .card{width:min(100%,430px);gap:14px;padding:22px}
+#who{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+#steps{list-style:none;padding:0;display:grid;gap:10px}
+#steps li{display:grid;grid-template-columns:68px minmax(0,1fr);gap:14px;align-items:center;font-weight:600;line-height:1.35}
+#steps canvas{width:68px;height:68px;border-radius:16px;display:block}
+#keys{background:var(--soft);border-radius:16px;padding:12px 16px;font-weight:600;color:var(--ink)}
+@media (max-width:480px){.bar{gap:6px;padding-inline:14px}#score{gap:9px;font-size:15px}#score span{gap:6px}}
+@media (max-height:680px){#how .card{padding:16px 20px;gap:10px}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){ /* a phone held sideways */
+  #how{position:fixed;inset:0 72px;background:var(--bg)}
+  #how .card{width:100%;box-shadow:none;padding:0}
+  #steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #steps li{grid-template-columns:1fr;justify-items:center;text-align:center;gap:8px;font-size:14px;align-items:start}
+  #how h2{font-size:22px;text-align:center}#who{justify-content:center}#keys{text-align:center;padding:9px 14px}
+}
 #alone,#alone iframe{width:100%;height:100%;border:0;display:block}
 </style>
 <div id="table" hidden>
   <div class="bar">
     <button id="leave" class="icon" aria-label="Back to all games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div id="score"><span><i></i><u class="dot" style="--c:var(--red)"></u></span><strong>0 : 0</strong><span><u class="dot" style="--c:var(--yellow)"></u><i></i></span></div>
+    <div id="score"><span><i></i><u class="dot" style="--c:var(--red)"></u></span><div><strong>0 : 0</strong><small></small></div><span><u class="dot" style="--c:var(--yellow)"></u><i></i></span></div>
     <button id="sound" class="icon" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="cone" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
   </div>
   <div id="stage">
     <canvas id="c" role="img" aria-label="The game board"></canvas>
+    <section id="how" hidden><div class="card"><h2>How to play</h2><p id="who" hidden><u class="dot"></u><span></span></p><ol id="steps"></ol><p id="keys"></p><button id="ready" class="main"></button></div></section>
     <section id="end" hidden><div class="card"><p id="won" class="big"></p><p id="note"></p><p id="tally"></p><button id="again" class="main">Play again</button><button id="home2">All games</button></div></section>
   </div>
-  <p id="say" role="status"></p>
+  <div id="foot"><span></span><p id="say" role="status"></p><button id="help" class="icon" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8.8 9.2a3.3 3.3 0 1 1 4.7 3c-1 .5-1.5 1.1-1.5 2.3M12 18.2v.1"/></svg></button></div>
 </div>
 <div id="alone" hidden></div>
 <style>
 #sheet h2{margin-bottom:16px}
-#rules{padding:0;list-style:none;display:grid;gap:10px;margin-bottom:20px;color:var(--mute)}
-#rules b{color:var(--ink)}
 .way{display:block;width:100%;height:auto;text-align:left;border-radius:20px;padding:16px 20px;margin-bottom:10px;font-weight:500}
 .way b{display:block;font-size:18px}
 .way span{display:block;font-size:15px;opacity:.78;margin-top:2px}
 .wide{width:100%}
 .panel{display:grid;gap:12px}
 .panel p{color:var(--mute)}
-#mycode{font-size:58px;font-weight:800;letter-spacing:.14em;text-indent:.14em;text-align:center;line-height:1;color:var(--ink);background:var(--soft);border-radius:20px;padding:24px 8px;user-select:text;-webkit-user-select:text}
-#typed{font:800 40px/1 Figtree,system-ui,sans-serif;letter-spacing:.14em;text-indent:.14em;text-align:center;text-transform:uppercase;width:100%;border:0;border-radius:20px;background:var(--soft);color:var(--ink);padding:22px 8px}
+.invite{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:var(--soft);border-radius:22px;padding:18px}
+.invite.plain{grid-template-columns:1fr;text-align:center}
+#qr{width:148px;height:148px;border-radius:14px;display:block;background:#fff}
+.invite b{display:block;font-size:17px}
+@media (max-width:480px){.invite{grid-template-columns:1fr;justify-items:center;text-align:center;gap:10px}#qr{width:172px;height:172px}}
+#mycode{font-size:46px;font-weight:800;letter-spacing:.08em;line-height:1.15;color:var(--ink);user-select:text;-webkit-user-select:text}
+.pulse{display:flex;align-items:center;gap:10px;font-weight:600}
+.pulse::before{content:"";width:10px;height:10px;border-radius:50%;background:#2fa84f;flex:none;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#typed::placeholder{color:var(--mute);opacity:.35}
+#typed{font:800 40px/1 Figtree,system-ui,sans-serif;letter-spacing:.14em;text-indent:.14em;text-align:center;width:100%;border:0;border-radius:20px;background:var(--soft);color:var(--ink);padding:22px 8px}
 </style>
 <dialog id="sheet" aria-labelledby="st">
   <h2 id="st"></h2>
   <div id="choose">
-    <ul id="rules"></ul>
-    <button id="same" class="way main"><b>Same screen</b><span></span></button>
+    <button id="same" class="way main"><b>Same screen</b><span>You both play on this device.</span></button>
     <button id="apart" class="way"><b>Two devices</b><span></span></button>
     <button class="wide shut">Close</button>
   </div>
+  <div id="invite" class="panel" hidden>
+    <div class="invite"><canvas id="qr" role="img" aria-label="QR code that opens the game"></canvas><div><b id="scan">Scan to join</b><p>or enter this code</p><p id="mycode"></p></div></div>
+    <button id="send" class="main">Send the link</button>
+    <p class="pulse" role="status">Waiting for your friend to join</p>
+    <button class="shut">Cancel</button>
+  </div>
   <div id="wait" class="panel" hidden>
     <p id="waiting" role="status"></p>
-    <p id="mycode" hidden></p>
-    <button id="copy" class="main" hidden>Copy invite link</button>
+    <button id="retry" class="main" hidden>Try the code again</button>
     <button class="shut">Cancel</button>
   </div>
   <form id="enter" class="panel" hidden>
-    <p>Type the four letters your friend sees on their screen.</p>
-    <input id="typed" aria-label="Game code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <button class="main">Join the game</button>
+    <p>Type the 4 numbers on your friend's screen.</p>
+    <input id="typed" aria-label="Game code" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0000">
+    <button class="main">Join</button>
     <button type="button" class="shut">Cancel</button>
   </form>
 </dialog>

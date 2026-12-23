@@ -107,9 +107,9 @@ const PUZZLES = [
   ['.c#..c#..#.......#....#...#....#.....H.#..#...#c.', 14]
 ];
 const TIPS = [
-  'Swipe or use the arrow keys. She has no brakes, so she rolls until she bumps into something. Get all the corn.',
-  'She leaves an egg everywhere she stops. Eggs block the way, so use one to stop her where you need.',
-  'If you get stuck, undo as far back as you like.'
+  'Swipe or use the arrow keys. She rolls until she hits something. Get all the corn.',
+  'She leaves an egg wherever she stops. Use one to stop her in the right place.',
+  'Stuck? Undo as many moves as you like, or press Hint.'
 ];
 let best = {};
 try { best = JSON.parse(localStorage.getItem('full-stop-best')) || {} } catch {}

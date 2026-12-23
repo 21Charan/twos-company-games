@@ -94,15 +94,17 @@ const rink = still(c => {
 const KEYS = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 };
 const toward = (x, y) => Math.abs(x) > Math.abs(y) ? (x > 0 ? 0 : 2) : (y > 0 ? 1 : 3);
 
+const ice = g => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 3 ? '#82cbe9' : '#93d8f2'; g.fillRect(i % 2 * 50, (i >> 1) * 50, 51, 51) } };
+
 GAMES.stop = {
   title: 'Full Stop Game', solo: 'solo/full-stop.html', line: 'Two hens on skates, no brakes, and eggs everywhere.',
-  rules: [
-    ['Take turns rolling.', 'Your hen has no brakes, so she only stops when she bumps into something.'],
-    ['Every stop leaves an egg.', 'Eggs block both hens, so use them to stop yourself, or to box the other hen in.'],
-    ['First to four corn wins.', 'If a hen can\'t move, the other one keeps going.']
+  target: 'First to 4', ground: rink,
+  steps: [
+    ['Take turns rolling. Your hen only stops when she hits something.', g => { ice(g); g.save(); g.scale(.7, .7); drawBale(g, 122, 82); drawHen(g, 48, 84, 0, 1, -.16); g.restore() }],
+    ['Every stop leaves an egg that blocks both hens.', g => { ice(g); drawEgg(g, 50, 62, 0, 1.15, 0) }],
+    ['Roll over the corn to collect it.', g => { ice(g); drawCorn(g, 50, 56) }]
   ],
-  same: 'Swipe, tap a square in that direction, or use the arrow keys on your turn.',
-  apart: 'Swipe, tap a square in that direction, or use the arrow keys on your turn.',
+  controls: (online, touch) => touch ? 'Swipe the way you want to roll.' : 'Press an arrow key, or drag with the mouse.',
   poster(g) {
     for (let x = 0; x < 5; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#93d8f2' : '#82cbe9'; g.fillRect(x * 100, y * 104, 101, 105) }
     drawBale(g, 50, 56); drawEgg(g, 250, 56, 1, 1, 0); drawCorn(g, 450, 56); drawEgg(g, 50, 262, 0, 1, 0); drawBale(g, 450, 262); drawHen(g, 155, 166, 0, 1); drawHen(g, 345, 166, 1, -1);
@@ -114,7 +116,7 @@ GAMES.stop = {
     const scores = () => ctx.score(count(st, 0), count(st, 1));
     function nextTurn(last = -1) {
       phase = 'turn';
-      ctx.say(last === st.turn ? `${ctx.name(1 - last)} can't move. ${ctx.turn(last)} again` : ctx.turn(st.turn) + (myTurn() && moves < 2 ? ': swipe to roll' : ''));
+      ctx.say(last === st.turn ? `${ctx.name(1 - last)} can't move. ${ctx.turn(last)} again` : ctx.turn(st.turn), st.turn);
     }
     function go(d) {
       if (!myTurn()) return;

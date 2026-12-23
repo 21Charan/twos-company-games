@@ -12,7 +12,7 @@ Each game can be played by two people on one screen, by two people on their own 
 
 ## Playing on two devices
 
-One player picks a game, chooses **Two devices** and shares the link or the four-letter code. The other opens the link, or presses **Enter a code**. [PeerJS](https://peerjs.com) introduces the two browsers, and after that they talk to each other directly.
+One player picks a game and chooses **Two devices**. The other scans the QR code, opens the link, or presses **Join with a code** and types the four digits. [PeerJS](https://peerjs.com) introduces the two browsers, and after that they talk to each other directly.
 
 ## Files
 
@@ -23,6 +23,7 @@ One player picks a game, chooses **Two devices** and shares the link or the four
 | `link.js`, `peerjs.min.js` | The link between two devices |
 | `catch.js`, `miss.js`, `stop.js` | The two-player games |
 | `kit.js` | Drawing and sound shared by the games |
+| `qrcode.js` | Draws the QR code for the invite |
 | `solo/` | The versions to play alone |
 
-It is plain HTML, CSS and JavaScript with no build step. PeerJS is under the MIT licence, in `peerjs-LICENSE.txt`.
+It is plain HTML, CSS and JavaScript with no build step. PeerJS (`peerjs-LICENSE.txt`) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (notice inside `qrcode.js`) are both under the MIT licence.

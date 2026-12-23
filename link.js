@@ -2,7 +2,7 @@
 // they talk to each other directly. It offers the same calls as Claude's own "room", so play.js can use either:
 // each side keeps one small note, and the other side always gets its latest version.
 const link = (() => {
-  const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', PREFIX = 'twos-company-', OPTIONS = {};
+  const PREFIX = 'twos-company-', OPTIONS = {};
   let peer = null, wire = null, note = {}, other = null, heard = 0, sent = 0, changed = false, snap = [];
 
   const redo = () => { snap = peer?.id ? [{ peer: peer.id, sameTab: true, isMe: true, kind: 'viewer', by: null, presence: note }, ...(other ? [other] : [])] : [] };
@@ -10,9 +10,6 @@ const link = (() => {
     peers: () => snap,
     async presence(patch) { note = { ...note, ...patch }; for (const k in note) if (note[k] === null) delete note[k]; changed = true; redo() }
   };
-  const library = () => self.Peer ? Promise.resolve() : new Promise((done, fail) => {
-    const s = document.createElement('script'); s.src = 'peerjs.min.js'; s.onload = done; s.onerror = fail; document.head.append(s);
-  });
   function attach(c) {
     wire = c;
     c.on('data', d => { heard = performance.now(); other = { peer: c.peer, sameTab: false, isMe: false, kind: 'viewer', by: null, presence: d && typeof d === 'object' ? d : {} }; redo() });
@@ -25,7 +22,7 @@ const link = (() => {
   }, 33);
 
   async function meet(id) { // sign in to the meeting point under this name
-    await library(); close();
+    await load('peerjs.min.js'); close();
     return new Promise((done, fail) => {
       const p = peer = id ? new Peer(id, OPTIONS) : new Peer(OPTIONS);
       p.on('open', () => { redo(); done(p) });
@@ -34,7 +31,7 @@ const link = (() => {
   }
   async function host() {
     for (;;) {
-      const code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+      const code = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
       try {
         const p = await meet(PREFIX + code);
         p.on('connection', c => wire ? c.close() : attach(c));

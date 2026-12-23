@@ -25,6 +25,10 @@ function label(g, text, x, y, size, font, back) {
   g.strokeText(text, x, y); g.fillStyle = '#fff4d6'; g.fillText(text, x, y);
 }
 
+const load = src => load[src] ??= new Promise((done, fail) => { // fetch a library only when it is first needed
+  const s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = e => { load[src] = null; fail(e) }; document.head.append(s);
+});
+
 let audio = null, loud = true;
 const wake = () => audio ??= new (window.AudioContext || window.webkitAudioContext)();
 function beep(from, to, len, type, vol, delay = 0) {

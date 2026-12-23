@@ -95,15 +95,17 @@ const sky = still(c => {
   c.strokeStyle = '#2b7f86'; c.lineWidth = 12; c.strokeRect(0, 0, SIZE, SIZE);
 });
 
+const space = g => { g.fillStyle = '#12525c'; g.fillRect(0, 0, 100, 100); g.fillStyle = '#fff0cf'; star(g, 84, 82, 6); star(g, 14, 16, 5) };
+
 GAMES.miss = {
   title: 'Near Miss Game', solo: 'solo/near-miss.html', line: 'Every miss becomes a planet that bends the next shot.',
-  rules: [
-    ['Pull back and let go', 'to shoot at the other saucer. First to three hits wins.'],
-    ['Every miss becomes a planet,', 'and its gravity bends later shots. After ten, the oldest fades.'],
-    ['Shots bounce,', 'even back at you. A gentle one can park a planet as your shield.']
+  target: 'First to 3', ground: sky,
+  steps: [
+    ['Take turns shooting at the other saucer.', g => { space(g); g.save(); g.scale(.62, .62); dots(g, [52, 104, 74, 84, 96, 64], 0); drawShip(g, 0, 40, 122, { x: 120, y: 40 }); drawShip(g, 1, 118, 52, { x: 40, y: 120 }); g.restore() }],
+    ['Planets pull your shot and bend its path.', g => { space(g); g.save(); g.scale(.62, .62); dots(g, [8, 128, 14, 74, 40, 34, 84, 20, 126, 34, 150, 72], 0); drawPlanet(g, { x: 82, y: 96, kind: SUN }, 40, { x: 150, y: 60 }); g.restore() }],
+    ['Every miss becomes a new planet.', g => { space(g); g.save(); g.scale(.62, .62); dots(g, [6, 150, 30, 118, 52, 98], 0); drawPlanet(g, { x: 88, y: 76, kind: 0 }, 38, { x: 0, y: 160 }, true); g.restore() }]
   ],
-  same: 'Take turns. Pull back anywhere on the screen, or use the arrow keys and Enter.',
-  apart: 'Pull back anywhere on the screen, or use the arrow keys and Enter.',
+  controls: (online, touch) => touch ? 'Pull back anywhere on the screen, then let go.' : 'Pull back with the mouse and let go, or use the arrow keys and Enter.',
   poster(g) {
     g.fillStyle = '#12525c'; g.fillRect(0, 0, 500, 310);
     for (let r = 420, k = 0; r > 60; r -= 80, k++) oval(g, 360, 90, r, r, k % 2 ? '#12525c' : '#165d68');
@@ -119,7 +121,7 @@ GAMES.miss = {
     const myTurn = () => phase === 'aim' && ctx.local[st.turn];
     function nextTurn() {
       phase = 'aim'; aiming = false; drag = null;
-      ctx.say(ctx.turn(st.turn) + (myTurn() && shots < 2 ? ': pull back, then let go' : ''));
+      ctx.say(ctx.turn(st.turn) + (myTurn() && shots < 2 ? ': pull back, then let go' : ''), st.turn);
     }
     function fire() {
       const { mv, next } = resolve(st, st.turn, aims[st.turn]);

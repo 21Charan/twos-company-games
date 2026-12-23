@@ -37,6 +37,7 @@ function drawMango(g, { x, y }, time) {
   g.fillStyle = '#1f7a3a'; g.beginPath(); g.moveTo(4, -32); g.quadraticCurveTo(16, -48, 32, -36); g.quadraticCurveTo(18, -25, 4, -32); g.fill();
   g.restore();
 }
+const grass = g => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 3 ? '#79c354' : '#86cf5f'; g.fillRect(i % 2 * 50, (i >> 1) * 50, 51, 51) } };
 function trace(g, points) { g.beginPath(); for (const p of points) g.lineTo(p.x, p.y) }
 function drawRope(g, rope, seat, shift) {
   if (rope.length < 2) return;
@@ -76,13 +77,17 @@ const KEYS = [{ KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }, { Ar
 
 GAMES.catch = {
   title: 'Catch Yourself Game', solo: 'solo/catch-yourself.html', line: 'Rope your rival before a past self gets you.',
-  rules: [
-    ['Steal mangoes.', 'Each one makes your rope longer, but wakes a past you that repeats the route you just ran.'],
-    ['Cross your own rope to close a loop.', 'It clears away past selves inside it, and if the other player is in there, you win the round.'],
-    ['Touch any past self and you lose the round.', 'It doesn\'t matter whose. First to five rounds wins.']
+  target: 'First to 5', ground: lawn,
+  steps: [
+    ['Grab mangoes. Your rope gets longer, but a purple copy of you appears.', g => { grass(g); drawMango(g, { x: 50, y: 52 }, 0) }],
+    ['Loop your rope around the other player to win the round.', g => {
+      grass(g); const loop = []; for (let a = -.5; a < 5.3; a += .15) loop.push({ x: 50 + Math.cos(a) * 38, y: 54 + Math.sin(a) * 34 });
+      g.save(); g.translate(50, 54); g.scale(.62, .62); drawRope(g, loop.map(p => ({ x: (p.x - 50) / .62, y: (p.y - 54) / .62 })), 0, 0); drawPerson(g, { x: 0, y: 4, a: 1, walk: 0 }, 1); drawPerson(g, { x: 52, y: -38, a: 2.4, walk: 8 }, 0); g.restore();
+    }],
+    ['Touch any purple copy and you lose the round.', g => { grass(g); drawPerson(g, { x: 50, y: 56, a: 2.6, walk: 6, age: 9 }, 0, true) }]
   ],
-  same: 'On a phone, one player drags a thumb on the lower half and the other on the upper half. On a keyboard, Red uses W A S D and Yellow uses the arrow keys.',
-  apart: 'Steer by dragging a finger, moving the mouse, or with the arrow keys.',
+  controls: (online, touch) => online ? (touch ? 'Drag your finger to steer.' : 'Steer with the mouse or the arrow keys.')
+    : touch ? 'Red: drag on the bottom half. Yellow: drag on the top half.' : 'Red: W A S D keys. Yellow: arrow keys.',
   poster(g) {
     for (let x = 0; x < 8; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#86cf5f' : '#79c354'; g.fillRect(x * 63, y * 63, 64, 64) }
     const loop = []; for (let a = -.4; a < 5.4; a += .08) loop.push({ x: 250 + Math.cos(a) * 165, y: 165 + Math.sin(a) * 105 });
