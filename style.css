@@ -1,0 +1,30 @@
+/* One look for every screen: plain ground, one typeface, and the games bring the colour. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111416);--ink:light-dark(#14171a,#f4f5f2);--soft:light-dark(#f1f2ee,#23282b);--mute:light-dark(#586067,#a9b1b5);--red:#e8452f;--yellow:#ffc933}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,p,ul{margin:0}
+h1,h2{font-weight:800;letter-spacing:-.025em;line-height:1.05;text-wrap:balance}
+b{font-weight:700}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;min-height:48px;padding:0 20px;border-radius:999px;background:var(--soft);color:var(--ink)}
+button:hover{filter:brightness(.96)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.main{background:var(--ink);color:var(--bg)}
+.icon{width:48px;padding:0;display:grid;place-items:center;flex:none}
+.icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.icon .cone{fill:currentColor}
+#sound .x,#sound.off .w{display:none}
+#sound.off .x{display:inline}
+.card{background:var(--bg);color:var(--ink);border-radius:24px;padding:24px;width:min(100%,380px);display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.card p{color:var(--mute)}
+.card b{color:var(--ink)}
+.card .big{font-size:36px;font-weight:800;letter-spacing:-.025em;line-height:1.05;color:var(--ink);text-wrap:balance}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+dialog{border:0;border-radius:28px;background:var(--bg);color:var(--ink);padding:26px;width:min(92vw,460px);max-height:92vh;overflow:auto;box-shadow:0 20px 70px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,14,16,.5)}
+dialog h2{font-size:30px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

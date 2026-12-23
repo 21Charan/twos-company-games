@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Stop Game</title>
+<meta name="claude:search" content="Full Stop Game is a sliding puzzle game about a hen on roller skates. Swipe and she rolls until she bumps into something, and every time she stops she leaves an egg that blocks the way but can also stop her later. Collect all the corn to solve each of 30 puzzles, with undo and hints. Red barn, blue rink floor and hay bales; an ice-slide or Sokoban-style logic game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<style>
+body{overflow:hidden;touch-action:none;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:12px;padding:12px 16px 18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px}
+</style>
+<header>
+  <button id="exit" class="icon" aria-label="Back to all games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1>Full Stop Game</h1>
+  <button id="sound" class="icon" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="cone" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+</header>
+<style>
+main{display:grid;place-items:center}
+canvas{display:block;border-radius:22px}
+</style>
+<main id="stage"><canvas id="c" role="img" aria-label="Rink with the hen, hay bales, corn and eggs"></canvas></main>
+<style>
+#panel{display:grid;gap:12px;max-width:560px;width:100%;justify-self:center}
+#info{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600;color:var(--mute)}
+#tip{min-height:48px;font-size:17px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.row button{padding:0 4px}
+#pick{flex:none}
+#done{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-aspect-ratio:1/1){
+  body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;gap:12px 5vw;padding:16px 5vw 16px 16px}
+  header{justify-content:flex-start}
+  header h1{margin-right:auto}
+  main{grid-column:2;grid-row:1/3;width:min(100vh - 32px,54vw)}
+  #panel{align-self:center;justify-self:center;max-width:420px;gap:16px}
+}
+</style>
+<section id="panel">
+  <p id="info"><button id="pick" aria-haspopup="dialog"></button><span id="count"></span></p>
+  <p id="tip" role="status"></p>
+  <div class="row" id="tools">
+    <button id="undo">Undo</button>
+    <button id="reset">Restart</button>
+    <button id="hint">Hint</button>
+  </div>
+  <div class="row" id="done" hidden>
+    <button id="replay">Play it again</button>
+    <button id="next" class="main">Next puzzle</button>
+  </div>
+</section>
+<style>
+#tally{color:var(--mute);margin:6px 0 16px}
+#grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:18px}
+#grid button{padding:0;border-radius:14px}
+#grid .ok{background:#ffe9a6;color:#2b2000}
+#grid .top{background:var(--yellow);color:#2b2000}
+#grid .now{box-shadow:inset 0 0 0 3px var(--ink)}
+#shut{width:100%}
+</style>
+<dialog id="list" aria-labelledby="lt">
+  <h2 id="lt">Puzzles</h2>
+  <p id="tally"></p>
+  <div id="grid"></div>
+  <button id="shut">Close</button>
+</dialog>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+const N = 7, T = 100, TAU = Math.PI * 2, DIRS = [[1, 0, 'right'], [0, 1, 'down'], [-1, 0, 'left'], [0, -1, 'up']];
+// Each puzzle: 7 rows of 7 squares (# hay bale, H hen, c corn), then the fewest moves that solve it.
+// All were found and checked by a solver, and each has exactly one shortest solution.
+const PUZZLES = [
+  ['........#.#.#.#.....###...###...H.#.........c.c..', 2],
+  ['..#...#..#..........#..#.#H.#..cc......#..#...#..', 3],
+  ['...#.......#..##.#.c..c.c..H##.#.......#.....#...', 3],
+  ['.....c....c....##.##.....H...#...#..........#.#..', 4],
+  ['..#.#....#.#......H.....c.....#c#...##.##....c..c', 4],
+  ['c...H....#.#..........#cc.#..#...#...###.........', 5],
+  ['...#..c.#...c...c##.#..H....#.##........#....#...', 5],
+  ['H.....c..#.#..#c.#..#..#.#.........#.c...##..cc.#', 6],
+  ['..cc#....H......#.#.#.#...#.#.#.#....c......#....', 6],
+  ['........#..H..##c#.c#.......##.#.c#.#.......c....', 6],
+  ['#..#...........#c.##..c.H....#..##........#c.#...', 7],
+  ['cc.......#.#...#...#.#.....#.#...#..H......c.....', 7],
+  ['.c.c..#.#...#...##...........c.##...#...#.#...H..', 7],
+  ['....#c....#.c..#.c#.....c....#..#cH...#.......#..', 8],
+  ['.#.........#....###..c..#.c...###c...#.H...c..c#.', 8],
+  ['...#.#.H.......#..#..#..#....#..#cc.....c..c.#.#c', 8],
+  ['....#c..#....#.##c..c....#..H##.....#.c..#c...#..', 9],
+  ['cc.H......#......#c#.#..#..#.#c#....c.#..........', 9],
+  ['.....#.#.#.#....H#...c......c.c#.....#.#.#.#c....', 9],
+  ['........#.#.#.##.c....c...c.##Hc....#.#.#...c....', 10],
+  ['...cH......cc.....c..#.#.#.#..#.#...#...#..c#.#..', 10],
+  ['.#.#......#..#c.#...Hc...#....#...c..c#..#.#.#...', 10],
+  ['.c..#......##c#c.#....H........#c.#.##......#c...', 11],
+  ['.#...#.cc.#..H#.#....#......#.#...cc..#....#..c#.', 11],
+  ['......c.##.##......c.c#..c#.#...c.#.......H#...#.', 11],
+  ['..#.....#..##.c.#......c.#....#...c.#..##...#.cH.', 12],
+  ['....c....#.##....#c.c...c#..cH.#.....#.##........', 12],
+  ['..c#.......c..#H..#c#.#...#.#.#...#..cc......#...', 13],
+  ['c.#c.....##cc#....H...#...#........#..##......#..', 13],
+  ['.c#..c#..#.......#....#...#....#.....H.#..#...#c.', 14]
+];
+const TIPS = [
+  'Swipe or use the arrow keys. She has no brakes, so she rolls until she bumps into something. Get all the corn.',
+  'She leaves an egg everywhere she stops. Eggs block the way, so use one to stop her where you need.',
+  'If you get stuck, undo as far back as you like.'
+];
+let best = {};
+try { best = JSON.parse(localStorage.getItem('full-stop-best')) || {} } catch {}
+
+// ---------- rules ----------
+// A position is where the hen is, which squares hold eggs (as two bit masks) and which corn is taken.
+let at, bales, corn, now, past, moves, won, ride, waiting, arrow, time = 0;
+const has = (s, i) => (i < 25 ? s.lo >> i : s.hi >> i - 25) & 1;
+const all = () => (1 << corn.length) - 1;
+function roll(s, d) {
+  let x = s.p % N, y = Math.floor(s.p / N), got = s.got;
+  for (;;) {
+    const a = x + DIRS[d][0], b = y + DIRS[d][1], i = b * N + a;
+    if (a < 0 || b < 0 || a >= N || b >= N || bales.has(i) || has(s, i)) break;
+    x = a; y = b;
+    const c = corn.indexOf(i); if (c >= 0) got |= 1 << c;
+  }
+  const p = y * N + x;
+  if (p === s.p) return null;
+  return { p, got, lo: s.p < 25 ? s.lo | 1 << s.p : s.lo, hi: s.p < 25 ? s.hi : s.hi | 1 << s.p - 25 };
+}
+// Shortest way to finish from here: the first direction to take, or -1 if there is none
+function solve(from) {
+  const seen = new Set(), queue = [[from, -1]];
+  for (const [s, first] of queue) for (let d = 0; d < 4; d++) {
+    const t = roll(s, d); if (!t) continue;
+    const go = first < 0 ? d : first;
+    if (t.got === all()) return go;
+    const key = t.p + ',' + t.lo + ',' + t.hi + ',' + t.got;
+    if (!seen.has(key)) { seen.add(key); queue.push([t, go]) }
+  }
+  return -1;
+}
+function load(n) {
+  at = n; const map = PUZZLES[n][0];
+  bales = new Set(); corn = [];
+  [...map].forEach((c, i) => { if (c === '#') bales.add(i); if (c === 'c') corn.push(i) });
+  now = { p: map.indexOf('H'), got: 0, lo: 0, hi: 0 };
+  past = []; moves = 0; won = 0; ride = waiting = arrow = null; bump = 0;
+  $('tools').hidden = false; $('done').hidden = true;
+  tip(TIPS[n] || ''); show();
+}
+function move(d) {
+  if (won) return;
+  if (ride) { waiting = d; return }
+  const to = roll(now, d); arrow = null;
+  if (DIRS[d][0]) face = DIRS[d][0];
+  if (!to) { bump = time; beep(150, 110, .08, 'square', .06); return }
+  const steps = Math.abs(to.p % N - now.p % N) + Math.abs(Math.floor(to.p / N) - Math.floor(now.p / N));
+  ride = { from: now, to, d, start: time, len: .09 + steps * .055, steps, taken: now.got };
+  past.push(now); moves++; if (at > 2 || moves > 1) tip(''); show();
+  beep(210, 330, ride.len, 'triangle', .1);
+}
+function arrive() {
+  now = ride.to; ride = null; bump = time;
+  beep(170, 120, .07, 'square', .07); beep(600, 950, .08, 'sine', .16, .06);
+  if (now.got === all()) return win();
+  if (![0, 1, 2, 3].some(d => roll(now, d))) { waiting = null; tip('Nowhere left to roll. Undo a move or restart.') }
+  if (waiting !== null) { const d = waiting; waiting = null; move(d) }
+}
+function win() {
+  won = time; waiting = null;
+  const few = PUZZLES[at][1], id = at + 1;
+  best[id] = Math.min(best[id] ?? 999, moves);
+  try { localStorage.setItem('full-stop-best', JSON.stringify(best)) } catch {}
+  tip(moves === few ? `Solved in ${moves} moves, the fewest possible.` : `Solved in ${moves} moves. It can be done in ${few}.`);
+  $('tools').hidden = true; $('done').hidden = false;
+  $('next').textContent = at + 1 < PUZZLES.length ? 'Next puzzle' : 'Choose a puzzle'; $('next').focus();
+  for (let i = 0; i < Math.min(moves, 12); i++) beep(700 + i * 70, 1100 + i * 70, .09, 'sine', .18, .35 + i * .11);
+}
+function undo() { if (ride || won || !past.length) return; now = past.pop(); moves--; arrow = null; tip(''); show() }
+function hint() {
+  if (ride || won) return;
+  const d = solve(now);
+  if (d >= 0) { arrow = d; return tip(`Try rolling ${DIRS[d][2]}.`) }
+  let back = 1; while (solve(past[past.length - back]) < 0) back++;
+  tip(`No way through from here. Undo ${back === 1 ? 'one move' : back + ' moves'} to get back on track.`);
+}
+const tip = text => $('tip').textContent = text;
+function show() {
+  $('pick').textContent = `Puzzle ${at + 1} of ${PUZZLES.length}`;
+  $('count').textContent = `Moves ${moves}, fewest ${PUZZLES[at][1]}`;
+}
+$('undo').onclick = undo;
+$('exit').onclick = () => parent === self ? location.href = '../index.html' : parent.postMessage('home', '*');
+$('reset').onclick = $('replay').onclick = () => load(at);
+$('hint').onclick = hint;
+$('next').onclick = () => at + 1 < PUZZLES.length ? load(at + 1) : openList();
+function openList() {
+  $('tally').textContent = `${Object.keys(best).length} of ${PUZZLES.length} solved. The brighter yellow ones used the fewest moves possible.`;
+  $('grid').innerHTML = PUZZLES.map(([, few], i) => {
+    const b = best[i + 1], state = !b ? '' : b <= few ? 'top' : 'ok';
+    return `<button data-n="${i}" class="${state} ${i === at ? 'now' : ''}" aria-label="Puzzle ${i + 1}${b ? `, solved in ${b}` : ''}">${i + 1}</button>`;
+  }).join('');
+  $('list').showModal();
+}
+$('pick').onclick = openList;
+$('shut').onclick = () => $('list').close();
+$('grid').onclick = e => { const n = e.target.dataset.n; if (n) { load(+n); $('list').close() } };
+
+// ---------- controls ----------
+const KEYS = { ArrowRight: 0, d: 0, ArrowDown: 1, s: 1, ArrowLeft: 2, a: 2, ArrowUp: 3, w: 3 };
+addEventListener('keydown', e => {
+  if ($('list').open || e.ctrlKey || e.metaKey) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k in KEYS) { e.preventDefault(); wake(); if (!e.repeat) move(KEYS[k]) }
+  else if (k === 'z' || k === 'Backspace') undo();
+  else if (k === 'r') load(at);
+  else if (k === 'h') hint();
+});
+let swipe = null;
+const toward = (x, y) => Math.abs(x) > Math.abs(y) ? (x > 0 ? 0 : 2) : (y > 0 ? 1 : 3);
+addEventListener('pointerdown', e => { wake(); swipe = e.target.closest('button,dialog') ? null : { x: e.clientX, y: e.clientY, used: false } });
+addEventListener('pointermove', e => {
+  if (!swipe) return;
+  const x = e.clientX - swipe.x, y = e.clientY - swipe.y;
+  if (Math.hypot(x, y) > 26 && !swipe.used) { swipe.used = true; move(toward(x, y)) }
+});
+addEventListener('pointerup', e => { // a tap rolls her toward the square you tapped
+  if (swipe && !swipe.used && e.target === cv) {
+    const b = cv.getBoundingClientRect(), k = N * T / b.width, x = (e.clientX - b.left) * k - (now.p % N + .5) * T, y = (e.clientY - b.top) * k - (Math.floor(now.p / N) + .5) * T;
+    if (Math.hypot(x, y) > T / 2) move(toward(x, y));
+  }
+  swipe = null;
+});
+addEventListener('pointercancel', () => swipe = null);
+
+// ---------- sound ----------
+let audio = null, loud = true;
+const wake = () => audio ??= new (window.AudioContext || window.webkitAudioContext)();
+$('sound').onclick = () => {
+  loud = !loud; $('sound').classList.toggle('off', !loud); $('sound').setAttribute('aria-pressed', loud);
+};
+function beep(from, to, len, type, vol, delay = 0) {
+  if (!audio || !loud) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+
+// ---------- drawing ----------
+let face = -1, bump = 0;
+const SHADE = 'rgba(20,60,90,.28)';
+function oval(x, y, rx, ry, fill, turn = 0) { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, turn, 0, TAU); g.fill() }
+function box(x, y, w, h, r, fill) { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
+function drawFloor() {
+  for (let i = 0; i < N * N; i++) { g.fillStyle = (i % 2) ? '#93d8f2' : '#82cbe9'; g.fillRect(i % N * T, Math.floor(i / N) * T, T + 1, T + 1) }
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 7;
+  g.beginPath(); g.arc(350, 350, 120, 0, TAU); g.moveTo(350, 0); g.lineTo(350, 230); g.moveTo(350, 470); g.lineTo(350, 700); g.stroke();
+}
+function drawBale(x, y) {
+  box(x - 38, y - 22, 88, 66, 12, SHADE);
+  box(x - 44, y - 36, 88, 74, 12, '#c98518');
+  box(x - 44, y - 40, 88, 58, 12, '#f4b92f');
+  g.strokeStyle = '#dc9b1f'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath();
+  for (const [a, b, c] of [[-34, -26, -14], [-4, -30, 12], [18, -22, 34], [-30, -8, -12], [2, -10, 16], [-36, 8, -18], [20, 4, 36], [-6, 8, 8]]) { g.moveTo(x + a, y + b); g.lineTo(x + c, y + b + 3) }
+  g.stroke();
+  g.strokeStyle = '#b8402c'; g.lineWidth = 5; g.beginPath(); for (const k of [-20, 20]) { g.moveTo(x + k, y - 39); g.lineTo(x + k, y + 36) } g.stroke();
+}
+function drawCorn(x, y) {
+  y += Math.sin(time * 3 + x) * 2.5;
+  oval(x + 4, y + 34, 20, 6, SHADE);
+  g.save(); g.translate(x, y); g.rotate(.32);
+  oval(0, -8, 15, 30, '#e8a90c');
+  g.save(); g.beginPath(); g.ellipse(0, -8, 15, 30, 0, 0, TAU); g.clip(); oval(-4, -9, 15, 30, '#ffd21f');
+  for (let r = -34; r < 22; r += 9) for (const c of [-9, 0, 9]) oval(c, r, 3, 3, '#fff0a0');
+  g.restore();
+  for (const [s, c] of [[-1, '#3f9b45'], [1, '#2f7f38']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, 30); g.quadraticCurveTo(s * 30, 20, s * 20, -14); g.quadraticCurveTo(s * 8, 6, 0, 30); g.fill() }
+  g.restore();
+}
+function drawEgg(x, y, size, hatch) {
+  oval(x + 4, y + 26, 22 * size, 7 * size, SHADE);
+  g.save(); g.translate(x, y + 28); g.scale(size, size);
+  if (hatch > 0) { // chick in half a shell
+    const up = Math.min(1, hatch * 4), hop = Math.abs(Math.sin(hatch * 7)) * 5 * up;
+    g.save(); g.translate(0, -hop);
+    oval(0, -14 - 14 * up, 19, 19, '#ffcf1a'); oval(-4, -17 - 14 * up, 15, 15, '#ffe15c');
+    for (const s of [-1, 1]) oval(s * 7, -19 - 14 * up, 2.8, 3.4, '#3a1410');
+    g.fillStyle = '#f07a1a'; g.beginPath(); g.moveTo(-5, -13 - 14 * up); g.lineTo(5, -13 - 14 * up); g.lineTo(0, -6 - 14 * up); g.fill(); g.restore();
+    g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(-21, -20); for (let i = 1; i <= 6; i++) g.lineTo(-21 + i * 7, i % 2 ? -12 : -20); g.quadraticCurveTo(22, 1, 0, 1); g.quadraticCurveTo(-22, 1, -21, -20); g.fill();
+  } else {
+    g.beginPath(); g.moveTo(0, -56); g.bezierCurveTo(16, -56, 24, -34, 24, -20); g.bezierCurveTo(24, -5, 13, 1, 0, 1); g.bezierCurveTo(-13, 1, -24, -5, -24, -20); g.bezierCurveTo(-24, -34, -16, -56, 0, -56);
+    g.fillStyle = '#e9d5b5'; g.fill(); g.save(); g.clip(); oval(-6, -30, 24, 30, '#fffaf0'); g.restore(); oval(-9, -39, 4, 7, '#fff', .4);
+  }
+  g.restore();
+}
+function drawHen(x, y, lean, squash, flap) {
+  g.save(); g.translate(x, y + 40);
+  oval(5, 1, 34, 8, SHADE);
+  g.rotate(lean); g.scale(face * (1 + squash * .5), 1 - squash);
+  g.strokeStyle = '#f07a1a'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, -14); g.lineTo(-8, -30); g.moveTo(13, -14); g.lineTo(10, -30); g.stroke();
+  for (const k of [-20, 5]) { box(k, -19, 20, 12, 5, '#d63c2c'); for (const w of [4, 16]) { oval(k + w, -4, 5, 5, '#3a1410'); oval(k + w, -4, 2, 2, '#fff6e0') } }
+  for (const [a, b, r] of [[-33, -62, -.9], [-37, -53, -.5], [-35, -45, -.1]]) oval(a, b, 16, 7, '#eadfce', -r - 1.2);
+  oval(0, -45, 33, 25, '#e2d3bd');
+  oval(17, -62, 15, 21, '#e2d3bd', .25);
+  g.save(); g.beginPath(); g.ellipse(0, -45, 33, 25, 0, 0, TAU); g.clip(); oval(-2, -51, 33, 24, '#fff'); g.restore();
+  for (const [a, b] of [[10, -88], [19, -91], [27, -86]]) oval(a, b, 6.5, 7.5, '#e23a2b');
+  oval(33, -58, 5, 8, '#e23a2b');
+  oval(16, -62, 14, 20, '#fff', .25); oval(20, -72, 15, 14, '#fff');
+  g.fillStyle = '#f7941d'; g.beginPath(); g.moveTo(32, -77); g.lineTo(48, -70); g.lineTo(32, -65); g.fill();
+  oval(25, -75, 3.2, 4, '#3a1410');
+  g.save(); g.translate(8, -48); g.rotate(flap); oval(-14, 2, 19, 12, '#d9c8ae'); oval(-14, 0, 18, 10, '#f6eee1'); g.restore();
+  g.restore();
+}
+function drawArrow(x, y, d) {
+  const push = 62 + Math.sin(time * 6) * 7;
+  g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.translate(push, 0);
+  g.beginPath(); g.moveTo(-8, -13); g.lineTo(18, -13); g.lineTo(18, -30); g.lineTo(50, 0); g.lineTo(18, 30); g.lineTo(18, 13); g.lineTo(-8, 13); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#c23325'; g.fill(); g.restore();
+}
+const mid = i => [i % N * T + T / 2, Math.floor(i / N) * T + T / 2];
+function draw() {
+  const s = cv.width / (N * T); g.setTransform(s, 0, 0, s, 0, 0);
+  drawFloor();
+  let state = now, [hx, hy] = mid(now.p), lean = 0, k = 1;
+  if (ride) {
+    k = Math.min(1, (time - ride.start) / ride.len);
+    const [ax, ay] = mid(ride.from.p), [bx, by] = mid(ride.to.p);
+    hx = ax + (bx - ax) * k; hy = ay + (by - ay) * k; state = ride.to;
+    lean = DIRS[ride.d][0] * -.16;
+    corn.forEach((c, i) => { // corn is picked up as she reaches it
+      const [x, y] = mid(c);
+      if (ride.to.got >> i & 1 && !(ride.taken >> i & 1) && Math.hypot(hx - x, hy - y) < 45) { ride.taken |= 1 << i; beep(880, 1320, .09, 'triangle', .2) }
+    });
+  }
+  const got = ride ? ride.taken : now.got, order = Array.from({ length: N }, () => []);
+  for (const i of bales) { const [x, y] = mid(i); order[Math.floor(i / N)].push(() => drawBale(x, y)) }
+  corn.forEach((c, i) => { if (!(got >> i & 1)) { const [x, y] = mid(c); order[Math.floor(c / N)].push(() => drawCorn(x, y)) } });
+  let n = 0;
+  for (let i = 0; i < N * N; i++) if (has(state, i)) {
+    const [x, y] = mid(i), fresh = ride && ride.from.p === i, size = fresh ? Math.min(1, k * ride.steps) : 1, wait = .35 + n++ * .11;
+    order[Math.floor(i / N)].push(() => drawEgg(x, y, size, won ? time - won - wait : 0));
+  }
+  const since = time - bump, squash = bump && since < .22 ? Math.sin(since / .22 * Math.PI) * .16 : 0, joy = won ? Math.abs(Math.sin((time - won) * 7)) * 14 : 0;
+  order[clamp(Math.round((hy - T / 2) / T))].push(() => drawHen(hx, hy - joy, lean, squash, ride ? .5 + Math.sin(time * 40) * .25 : won ? Math.sin(time * 22) * .5 : 0));
+  for (const row of order) for (const paint of row) paint();
+  if (arrow !== null && !ride && !won) drawArrow(hx, hy, arrow);
+}
+const clamp = v => Math.max(0, Math.min(N - 1, v));
+function fit() {
+  const b = $('stage').getBoundingClientRect(), size = Math.max(180, Math.floor(Math.min(b.width, b.height)));
+  cv.style.width = cv.style.height = size + 'px'; cv.width = cv.height = size * Math.min(2, devicePixelRatio || 1);
+}
+const watch = new ResizeObserver(fit); fit(); watch.observe($('stage'));
+const open = PUZZLES.findIndex((_, i) => !best[i + 1]); load(open < 0 ? 0 : open);
+
+let before = performance.now();
+function frame(t) {
+  time += Math.min(.1, (t - before) / 1000); before = t;
+  if (ride && time - ride.start >= ride.len) { draw(); arrive() }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

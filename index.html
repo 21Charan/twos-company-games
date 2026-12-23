@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two's Company Games</title>
+<meta name="description" content="Three small games for two players, on one screen or on your own phones.">
+<meta name="claude:search" content="Two's Company Games is a small arcade of three two-player games. Catch Yourself Game is a garden chase where you rope your rival, Near Miss Game is a turn-based space duel where misses become planets, and Full Stop Game is a sliding puzzle duel between two hens on roller skates. Play on one screen or on two devices, or play each game alone. Clean white page with three illustrated game cards; party games, couch multiplayer, mini-games.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<style>
+#home{max-width:1180px;min-height:100%;margin:0 auto;padding:18px 24px 40px;display:grid;grid-template-rows:auto auto 1fr;gap:clamp(20px,4.5vh,44px);align-content:start}
+#home header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+#home header strong{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.hero h1{font-size:clamp(36px,5.4vw,64px)}
+.hero p{color:var(--mute);font-size:clamp(17px,1.6vw,20px);margin-top:10px}
+#open{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--yellow);color:#2b2000;border-radius:20px;padding:10px 10px 10px 20px;font-weight:600;margin-top:18px}
+#open button{background:#14171a;color:#fff}
+.games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.game canvas{width:100%;aspect-ratio:500/310;display:block;border-radius:24px}
+.game h2{font-size:26px;margin:18px 0 6px}
+.game p{color:var(--mute);min-height:2.9em}
+.game div{display:flex;gap:10px;margin-top:14px}
+@media (max-width:760px){
+  #home{padding:12px 18px 32px}
+  .games{grid-template-columns:minmax(0,1fr);gap:34px}
+  .game p{min-height:0}
+  .game button{flex:1}
+}
+</style>
+<div id="home">
+  <header><strong>Two's Company Games</strong><button id="code" hidden>Enter a code</button></header>
+  <div class="hero"><h1>Three games for two</h1><p>Share one screen, or play on your own phones.</p>
+    <p id="open" hidden><span></span><button>Join</button></p></div>
+  <main class="games">
+    <section class="game" data-g="catch"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Catch Yourself Game</h2><p>Rope your rival before a past self gets you.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
+    <section class="game" data-g="miss"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Near Miss Game</h2><p>Every miss becomes a planet that bends the next shot.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
+    <section class="game" data-g="stop"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Full Stop Game</h2><p>Two hens on skates, no brakes, and eggs everywhere.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
+  </main>
+</div>
+<style>
+#table{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);touch-action:none;overflow:hidden}
+.bar{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:10px;padding:12px 16px}
+#score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;font-weight:600}
+#score span{display:flex;align-items:center;gap:8px}
+#score span:first-child{justify-content:flex-end}
+#score i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#score strong{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stage{display:grid;place-items:center;position:relative}
+#c{display:block;border-radius:22px}
+#say{padding:12px 16px 18px;text-align:center;font-size:18px;font-weight:600;min-height:56px}
+#end{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center}
+#alone,#alone iframe{width:100%;height:100%;border:0;display:block}
+</style>
+<div id="table" hidden>
+  <div class="bar">
+    <button id="leave" class="icon" aria-label="Back to all games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="score"><span><i></i><u class="dot" style="--c:var(--red)"></u></span><strong>0 : 0</strong><span><u class="dot" style="--c:var(--yellow)"></u><i></i></span></div>
+    <button id="sound" class="icon" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="cone" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="c" role="img" aria-label="The game board"></canvas>
+    <section id="end" hidden><div class="card"><p id="won" class="big"></p><p id="note"></p><p id="tally"></p><button id="again" class="main">Play again</button><button id="home2">All games</button></div></section>
+  </div>
+  <p id="say" role="status"></p>
+</div>
+<div id="alone" hidden></div>
+<style>
+#sheet h2{margin-bottom:16px}
+#rules{padding:0;list-style:none;display:grid;gap:10px;margin-bottom:20px;color:var(--mute)}
+#rules b{color:var(--ink)}
+.way{display:block;width:100%;height:auto;text-align:left;border-radius:20px;padding:16px 20px;margin-bottom:10px;font-weight:500}
+.way b{display:block;font-size:18px}
+.way span{display:block;font-size:15px;opacity:.78;margin-top:2px}
+.wide{width:100%}
+.panel{display:grid;gap:12px}
+.panel p{color:var(--mute)}
+#mycode{font-size:58px;font-weight:800;letter-spacing:.14em;text-indent:.14em;text-align:center;line-height:1;color:var(--ink);background:var(--soft);border-radius:20px;padding:24px 8px;user-select:text;-webkit-user-select:text}
+#typed{font:800 40px/1 Figtree,system-ui,sans-serif;letter-spacing:.14em;text-indent:.14em;text-align:center;text-transform:uppercase;width:100%;border:0;border-radius:20px;background:var(--soft);color:var(--ink);padding:22px 8px}
+</style>
+<dialog id="sheet" aria-labelledby="st">
+  <h2 id="st"></h2>
+  <div id="choose">
+    <ul id="rules"></ul>
+    <button id="same" class="way main"><b>Same screen</b><span></span></button>
+    <button id="apart" class="way"><b>Two devices</b><span></span></button>
+    <button class="wide shut">Close</button>
+  </div>
+  <div id="wait" class="panel" hidden>
+    <p id="waiting" role="status"></p>
+    <p id="mycode" hidden></p>
+    <button id="copy" class="main" hidden>Copy invite link</button>
+    <button class="shut">Cancel</button>
+  </div>
+  <form id="enter" class="panel" hidden>
+    <p>Type the four letters your friend sees on their screen.</p>
+    <input id="typed" aria-label="Game code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="main">Join the game</button>
+    <button type="button" class="shut">Cancel</button>
+  </form>
+</dialog>
+<script src="kit.js"></script>
+<script src="catch.js"></script>
+<script src="miss.js"></script>
+<script src="stop.js"></script>
+<script src="link.js"></script>
+<script src="play.js"></script>
+</body>
+</html>

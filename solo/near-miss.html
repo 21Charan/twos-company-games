@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Near Miss Game</title>
+<meta name="claude:search" content="Near Miss Game is a turn-based space duel for two players on one screen, or one player against the computer. Two flying saucers sling shots at each other, and every miss turns into a planet whose gravity bends the shots that follow. First to three hits wins. Teal retro space-poster look with planets that have faces; a gravity artillery and slingshot game in the family of tank duels.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<style>
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;touch-action:none}
+header{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1fr) 48px;align-items:center;gap:12px;padding:12px 16px}
+header div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-weight:700}
+header div:nth-of-type(1){justify-content:flex-end}
+header i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--c);display:inline-block;margin-left:4px;vertical-align:-2px}
+header i.on{background:var(--c)}
+header span{white-space:nowrap}
+@media (max-width:480px){header div{flex-flow:column;align-items:center!important}header div:nth-of-type(2){flex-flow:column-reverse}}
+</style>
+<header>
+  <button id="exit" class="icon" aria-label="Back to all games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div style="--c:var(--red)"><span id="name0">You</span><span id="hits0" role="img"></span></div>
+  <div style="--c:var(--yellow)"><span id="hits1" role="img"></span><span id="name1">Computer</span></div>
+  <button id="sound" class="icon" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="cone" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+</header>
+<style>
+main{position:relative;display:grid;place-items:center;container-type:size}
+canvas{display:block;border-radius:22px}
+#menu,#over{position:absolute;inset:0;padding:26px;overflow:auto;touch-action:pan-y;display:grid;justify-items:center}
+#menu{align-content:space-between}
+#over{align-content:center;text-align:center}
+h1{font-size:clamp(36px,10cqw,76px);text-align:center;color:#fff}
+@container (max-height:400px){.card{padding:14px 18px;gap:7px}.card p{font-size:14px;line-height:1.35}.card button{min-height:42px}#menu{padding-block:8px!important}}
+footer{padding:12px 16px 18px;text-align:center;font-weight:600;font-size:18px;min-height:56px}
+@container (min-aspect-ratio:1/1){
+  #menu{grid-template-columns:1fr 1fr;align-content:stretch;align-items:center;gap:24px;padding:26px 4cqw}
+  #menu h1{align-self:start;font-size:clamp(32px,5.2cqw,64px)}
+}
+</style>
+<main id="stage">
+  <canvas id="c" role="img" aria-label="Space where the duel is played"></canvas>
+  <section id="menu">
+    <h1>Near Miss Game</h1>
+    <div class="card">
+      <p><b>Pull back and let go</b> to shoot at the other saucer. First to three hits wins.</p>
+      <p><b>Every miss becomes a planet,</b> and its gravity bends later shots. After ten, the oldest fades.</p>
+      <p><b>Shots bounce,</b> even back at you. A gentle one can park a planet as your shield.</p>
+      <button id="solo" class="main">Play the computer</button>
+    </div>
+  </section>
+  <section id="over" hidden>
+    <div class="card">
+      <p id="won" class="big"></p>
+      <p id="note"></p>
+      <button id="again" class="main">Play again</button>
+      <button id="back">Main menu</button>
+    </div>
+  </section>
+</main>
+<footer><p id="status" role="status">Drag, or use the arrow keys and Enter.</p></footer>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d'), stage = $('stage');
+const TAU = Math.PI * 2, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Tuning, in space units (the sky always has the same area, whatever the screen shape)
+const AREA = 1200 * 900, SHIP = 38, BALL = 9, SEED = 27, KEEP = 10, SPRING = .8, PULL = 5000, DT = 1 / 120, FLIGHT = 3.2, WIN = 3;
+const TRIES = 10, WOBBLE = .03; // how well the computer plays: more tries is better, more wobble is worse
+const NAMES = ['Red', 'Yellow'], TINT = ['#f0532d', '#ffc933'];
+const LOOK = { 0: ['#f7a18a', '#dc7257'], 1: ['#ffe08a', '#e2b347'], sun: ['#fff0cf', '#e3c48f'], moon: ['#a9dcc3', '#78b79b'] };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), rand = (a, b) => a + Math.random() * (b - a);
+
+let W, H, scale, sky, time = 0, phase = 'menu', wait = 0, solo = true;
+let ships, planets, turn = 0, first = 0, shots, ball, aims, aiming, plan, trails, fx = [], fading = [];
+
+// ---------- rules ----------
+function newMatch(withComputer) {
+  solo = withComputer; $('menu').hidden = $('over').hidden = true;
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  document.activeElement?.blur();
+  fit(true);
+  ball = null; fx = []; fading = []; trails = [[], []]; shots = 0;
+  aims = [{ a: W > H ? 0 : -Math.PI / 2, p: .6 }, { a: W > H ? Math.PI : Math.PI / 2, p: .6 }];
+  planets = [planet(W / 2 + rand(-.04, .04) * W, H / 2 + rand(-.05, .05) * H, 78, 'sun')];
+  while (planets.length < 3) {
+    const p = planet(rand(.3, .7) * W, rand(.3, .7) * H, 34, 'moon');
+    if (W > H) p.y = rand(.1, .9) * H; else p.x = rand(.1, .9) * W;
+    if (planets.every(q => dist(p, q) > q.r + 100)) planets.push(p);
+  }
+  ships = [{ x: -999, y: -999, hits: 0 }, { x: -999, y: -999, hits: 0 }];
+  place(0); place(1); place(0);
+  $('name0').textContent = solo ? 'You' : 'Red';
+  $('name1').textContent = solo ? 'Computer' : 'Yellow';
+  showHits(); turn = first; first = 1 - first; nextTurn();
+}
+const planet = (x, y, r, kind) => ({ x, y, r, kind, show: BALL, ring: Math.random() < .3, tilt: rand(-.5, .5) });
+// Put a saucer on its own side, clear of planets and never with a straight shot at the other one
+function place(i) {
+  let spare = null;
+  for (let n = 0; n < 400; n++) {
+    const near = rand(.07, .2), along = rand(.12, .88), far = i ? 1 - near : near;
+    const s = W > H ? { x: far * W, y: along * H } : { x: along * W, y: (1 - far) * H };
+    if (planets.some(p => dist(p, s) < p.r + SHIP + 26)) continue;
+    spare = s;
+    if (planets.some(p => blocks(p, s, ships[1 - i]))) break;
+  }
+  if (spare) Object.assign(ships[i], spare);
+}
+function blocks(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, k = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+  return Math.hypot(a.x + dx * k - p.x, a.y + dy * k - p.y) < p.r;
+}
+function shot(who, { a, p }) {
+  const v = 240 + 560 * p;
+  return { who, x: ships[who].x, y: ships[who].y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, away: false, bounced: false };
+}
+// Move a shot one tick. Returns what it ran into, if anything.
+function tick(b) {
+  for (const p of planets) {
+    const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy), f = PULL * p.r * p.r / (d * d * d) * DT;
+    b.vx += dx * f; b.vy += dy * f;
+  }
+  b.x += b.vx * DT; b.y += b.vy * DT; b.t += DT; b.bounced = false;
+  if (b.x < BALL || b.x > W - BALL) { b.vx *= -1; b.x = clamp(b.x, BALL, W - BALL); b.bounced = true }
+  if (b.y < BALL || b.y > H - BALL) { b.vy *= -1; b.y = clamp(b.y, BALL, H - BALL); b.bounced = true }
+  for (const p of planets) {
+    const d = dist(p, b); if (d >= p.r + BALL) continue;
+    const nx = (b.x - p.x) / d, ny = (b.y - p.y) / d, into = -(b.vx * nx + b.vy * ny);
+    b.x = p.x + nx * (p.r + BALL); b.y = p.y + ny * (p.r + BALL);
+    if (into <= 0) continue;
+    if (into < 45) return { spent: true }; // come to rest
+    b.vx += nx * into * (1 + SPRING); b.vy += ny * into * (1 + SPRING); b.bounced = true;
+  }
+  for (const i of [0, 1]) {
+    const d = dist(ships[i], b);
+    if (i === b.who && !b.away) b.away = d > 75;
+    else if (d < SHIP + BALL) return { ship: i };
+  }
+  return b.t > FLIGHT ? { spent: true } : null;
+}
+function fire() {
+  ball = shot(turn, aims[turn]); trails[turn] = []; aiming = drag = null; phase = 'fly'; shots++;
+  say(''); beep(260, 620, .16, 'triangle', .22);
+}
+function land(end) {
+  const b = ball; ball = null; phase = 'settle'; wait = .9;
+  if (end.ship !== undefined) {
+    const hit = end.ship, own = hit === b.who, at = ships[hit];
+    ships[1 - hit].hits++; showHits();
+    fx.push({ x: at.x, y: at.y, t: 0, color: TINT[hit], text: own ? 'Own goal!' : 'Hit!' });
+    beep(620, 60, .45, 'sawtooth', .13);
+    wait = 1.4;
+    if (ships[1 - hit].hits < WIN) place(hit);
+  } else {
+    // Nudge the new planet clear of the saucers and the other planets
+    for (let n = 0; n < 12; n++) {
+      for (const q of [...planets, ...ships]) {
+        const d = dist(b, q) || 1, room = SEED + (q.r ?? SHIP + 14);
+        if (d < room) { b.x = q.x + (b.x - q.x) / d * room; b.y = q.y + (b.y - q.y) / d * room }
+      }
+      b.x = clamp(b.x, SEED, W - SEED); b.y = clamp(b.y, SEED, H - SEED);
+    }
+    planets.push(planet(b.x, b.y, SEED, b.who));
+    if (planets.length > 3 + KEEP) { const [old] = planets.splice(3, 1); old.r = 0; fading.push(old) }
+    beep(180, 420, .22, 'sine', .25);
+  }
+}
+function nextTurn() {
+  if (solo && turn === 1) { phase = 'think'; wait = 1.3; plan = think(); say('The computer is aiming') }
+  else { phase = 'aim'; aiming = null; say((solo ? 'Your turn' : NAMES[turn] + "'s turn") + (shots < 2 ? ': pull back anywhere, then let go' : '')) }
+}
+// The computer imagines a few random shots and takes the one that passes closest
+function think() {
+  let best = null, close = 1e9;
+  for (let n = 0; n < TRIES; n++) {
+    const aim = { a: rand(0, TAU), p: rand(.2, 1) }, b = shot(1, aim);
+    let end = null, near = 1e9;
+    while (!end) { end = tick(b); near = Math.min(near, dist(b, ships[0])) }
+    if (end.ship === 1) continue;
+    if (near < close) { close = near; best = aim }
+  }
+  best ??= { a: Math.PI, p: .5 };
+  return { a: best.a + rand(-WOBBLE, WOBBLE), p: clamp(best.p + rand(-WOBBLE, WOBBLE), 0, 1) };
+}
+function finish(winner) {
+  phase = 'over'; say('');
+  $('won').textContent = solo ? (winner ? 'The computer wins' : 'You win') : NAMES[winner] + ' wins';
+  $('note').textContent = `${ships[0].hits} to ${ships[1].hits} after ${shots} shots`;
+  $('over').hidden = false; $('again').focus();
+  if (!solo || !winner) [0, 1, 2, 3].forEach(i => beep(392 * 1.26 ** i, 392 * 1.26 ** i, .2, 'triangle', .22, i * .11));
+}
+function showHits() {
+  for (const i of [0, 1]) {
+    $('hits' + i).innerHTML = [0, 1, 2].map(n => `<i class="${n < ships[i].hits ? 'on' : ''}"></i>`).join('');
+    $('hits' + i).setAttribute('aria-label', ships[i].hits + ' of 3 hits');
+  }
+}
+const say = text => $('status').textContent = text;
+$('solo').onclick = () => newMatch(true);
+$('exit').onclick = () => parent === self ? location.href = '../index.html' : parent.postMessage('home', '*');
+$('again').onclick = () => newMatch(solo);
+$('back').onclick = () => { $('over').hidden = true; $('menu').hidden = false; phase = 'menu'; say('Drag, or use the arrow keys and Enter.'); fit(true); pose() };
+
+// ---------- aiming ----------
+let drag = null;
+stage.addEventListener('pointerdown', e => { if (phase === 'aim') drag = { x: e.clientX, y: e.clientY } });
+addEventListener('pointermove', e => {
+  if (!drag || phase !== 'aim') return;
+  const dx = drag.x - e.clientX, dy = drag.y - e.clientY, d = Math.hypot(dx, dy), full = Math.min(190, innerWidth * .4);
+  aiming = d > 12;
+  if (aiming) aims[turn] = { a: Math.atan2(dy, dx), p: clamp((d - 12) / (full - 12), 0, 1) };
+});
+addEventListener('pointerup', () => { if (drag && aiming && phase === 'aim') fire(); drag = null });
+addEventListener('pointercancel', () => drag = aiming = null);
+addEventListener('keydown', e => {
+  if (phase !== 'aim' || e.target.closest('button')) return;
+  const aim = aims[turn], fine = e.shiftKey ? .25 : 1;
+  if (e.key === 'ArrowLeft') aim.a -= .03 * fine;
+  else if (e.key === 'ArrowRight') aim.a += .03 * fine;
+  else if (e.key === 'ArrowUp') aim.p = Math.min(1, aim.p + .02 * fine);
+  else if (e.key === 'ArrowDown') aim.p = Math.max(0, aim.p - .02 * fine);
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return fire() }
+  else return;
+  aiming = true; e.preventDefault();
+});
+
+// ---------- sound ----------
+let audio = null, loud = true;
+$('sound').onclick = () => {
+  loud = !loud; $('sound').blur();
+  $('sound').classList.toggle('off', !loud);
+  $('sound').setAttribute('aria-pressed', loud);
+};
+function beep(from, to, len, type, vol, delay = 0) {
+  if (!audio || !loud) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+
+// ---------- drawing ----------
+function oval(c, x, y, rx, ry, fill, turned = 0) { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, rx, ry, turned, 0, TAU); c.fill() }
+function eyes(x, y, gap, size, at) {
+  const a = Math.atan2(at.y - y, at.x - x);
+  for (const s of [-1, 1]) { oval(g, x + s * gap, y, size, size * 1.15, '#fff'); oval(g, x + s * gap + Math.cos(a) * size * .42, y + Math.sin(a) * size * .5, size * .52, size * .6, '#0c343b') }
+}
+function drawPlanet(p, at) {
+  const r = p.show, [base, dark] = LOOK[p.kind];
+  const ring = (from, to) => { g.strokeStyle = dark; g.lineWidth = r * .16; g.beginPath(); g.ellipse(p.x, p.y, r * 1.55, r * .38, p.tilt, from, to); g.stroke() };
+  if (p.ring) ring(Math.PI, TAU);
+  oval(g, p.x, p.y, r, r, dark);
+  g.save(); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.clip();
+  oval(g, p.x - r * .2, p.y - r * .2, r, r, base);
+  for (const [x, y, s] of [[-.55, -.5, .17], [.45, -.62, .11], [-.42, .62, .13], [.6, .35, .16]]) oval(g, p.x + x * r, p.y + y * r, r * s, r * s * .8, dark);
+  g.restore();
+  if (p.ring) ring(0, Math.PI);
+  eyes(p.x, p.y - r * .08, r * .3, r * .2, at);
+  const close = ball && dist(ball, p) < r + 110;
+  g.strokeStyle = '#0c343b'; g.lineWidth = Math.max(2, r * .07); g.lineCap = 'round'; g.beginPath();
+  if (close) g.ellipse(p.x, p.y + r * .38, r * .1, r * .13, 0, 0, TAU); else g.arc(p.x, p.y + r * .24, r * .18, .3, Math.PI - .3);
+  g.stroke();
+}
+function drawShip(i, at) {
+  const s = ships[i], y = s.y + (calm ? 0 : Math.sin(time * 2.4 + i * 2) * 3), x = s.x, dark = ['#b5371a', '#d79a12'][i];
+  if (phase !== 'menu' && phase !== 'over' && phase !== 'settle' && turn === i) {
+    g.strokeStyle = '#fff0cf'; g.lineWidth = 4; g.setLineDash([10, 10]); g.lineDashOffset = calm ? 0 : -time * 26;
+    g.beginPath(); g.arc(s.x, s.y, 52, 0, TAU); g.stroke(); g.setLineDash([]);
+  }
+  g.strokeStyle = '#fff0cf'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 30); g.lineTo(x + 5, y - 41); g.stroke(); oval(g, x + 5, y - 43, 4.5, 4.5, TINT[i]);
+  g.save(); g.beginPath(); g.ellipse(x, y - 2, 22, 28, 0, Math.PI, TAU); g.closePath(); g.fillStyle = '#c9f0e8'; g.fill(); g.clip();
+  oval(g, x, y - 4, 15, 17, TINT[i]); oval(g, x - 13, y - 20, 4, 9, 'rgba(255,255,255,.8)', .5); g.restore();
+  eyes(x, y - 11, 6, 4.6, at);
+  oval(g, x, y + 5, 39, 13, dark);
+  g.save(); g.beginPath(); g.ellipse(x, y + 5, 39, 13, 0, 0, TAU); g.clip(); oval(g, x, y, 39, 13, TINT[i]); g.restore();
+  for (const k of [-24, -8, 8, 24]) oval(g, x + k, y + 7 - Math.abs(k) * .09, 3.4, 3, '#fff0cf');
+}
+function drawTrail(points, i, alpha) {
+  if (points.length < 2) return;
+  g.globalAlpha = alpha; g.strokeStyle = TINT[i]; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([1, 13]);
+  g.beginPath(); for (const p of points) g.lineTo(p.x, p.y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+}
+function drawAim(i, aim) {
+  const b = shot(i, aim), s = ships[i]; let n = 0;
+  while (b.t < .42 && !tick(b)) if (++n % 6 === 0) oval(g, b.x, b.y, 5.5 - b.t * 6, 5.5 - b.t * 6, '#fff0cf');
+  g.strokeStyle = TINT[i]; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(s.x, s.y, 63, aim.a + Math.PI - aim.p * 1.2, aim.a + Math.PI + aim.p * 1.2); g.stroke();
+}
+function draw(dt) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sky, 0, 0);
+  const s = cv.width / W; g.setTransform(s, 0, 0, s, 0, 0);
+  const watched = ball || (phase === 'menu' ? planets.at(-1) : ships[turn]);
+  for (const i of [0, 1]) drawTrail(trails[i], i, ball && turn === i || phase === 'menu' ? 1 : .4);
+  fading = fading.filter(p => p.show > 2);
+  for (const p of [...fading, ...planets]) { p.show += (p.r - p.show) * Math.min(1, dt * 9); drawPlanet(p, watched === p ? ships[1] : watched) }
+  for (const i of [0, 1]) drawShip(i, watched === ships[i] ? ships[1 - i] : watched);
+  if (phase === 'aim' && aiming) drawAim(turn, aims[turn]);
+  if (phase === 'think' && wait < .7) drawAim(1, plan);
+  if (ball) { const r = 8 + 6 * ball.t / FLIGHT; oval(g, ball.x, ball.y, r, r, '#fff0cf'); oval(g, ball.x - r * .15, ball.y - r * .15, r * .7, r * .7, TINT[ball.who]) }
+  fx = fx.filter(f => {
+    f.t += dt; const k = f.t / 1.2; if (k >= 1) return false;
+    g.globalAlpha = Math.min(1, 2 - 2 * k);
+    for (let i = 0; i < 12; i++) { const a = i * TAU / 12, d = 95 * (1 - (1 - k) ** 3); oval(g, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 13 * (1 - k), 13 * (1 - k), i % 2 ? '#fff0cf' : f.color) }
+    g.font = '800 58px Figtree,sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#0b3a42'; g.lineWidth = 14;
+    const x = clamp(f.x, 150, W - 150), y = clamp(f.y - 50, 70, H - 30); g.strokeText(f.text, x, y); g.fillStyle = '#fff0cf'; g.fillText(f.text, x, y);
+    g.globalAlpha = 1; return true;
+  });
+}
+function paintSky() {
+  sky = document.createElement('canvas'); sky.width = cv.width; sky.height = cv.height;
+  const c = sky.getContext('2d'), s = cv.width / W, rnd = (n => () => (n = n * 16807 % 2147483647) / 2147483647)(5);
+  c.setTransform(s, 0, 0, s, 0, 0); c.fillStyle = '#12525c'; c.fillRect(0, 0, W, H);
+  for (let r = 1100; r > 100; r -= 190) oval(c, W * .72, H * .3, r, r, (r - 1100) / 190 % 2 ? '#155b65' : '#12525c');
+  for (let i = 0; i < 70; i++) oval(c, rnd() * W, rnd() * H, 1.6 + rnd() * 1.6, 1.6 + rnd() * 1.6, '#7fb8b4');
+  c.fillStyle = '#fff0cf';
+  for (let i = 0; i < 13; i++) {
+    const x = rnd() * W, y = rnd() * H, r = 9 + rnd() * 15; c.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k * TAU / 8, q = k % 2 ? r * .16 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) }
+    c.fill();
+  }
+  c.strokeStyle = '#2b7f86'; c.lineWidth = 12; c.beginPath(); c.roundRect(0, 0, W, H, 22 / scale); c.stroke();
+}
+// Size the sky to the space there is. Its shape only changes between matches.
+function fit(reshape) {
+  const b = stage.getBoundingClientRect(), bw = Math.max(200, b.width - 16), bh = Math.max(200, b.height);
+  if (reshape) { const shape = clamp(bw / bh, .56, 1.9); W = Math.sqrt(AREA * shape); H = AREA / W }
+  scale = Math.min(bw / W, bh / H);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; cv.width = W * scale * dpr; cv.height = H * scale * dpr;
+  paintSky();
+}
+// Title picture: a shot that swings round the sun and just misses
+function pose() {
+  const t = document.querySelector('h1').getBoundingClientRect(), k = document.querySelector('#menu .card').getBoundingClientRect(), c = cv.getBoundingClientRect();
+  const beside = k.left >= t.right - 1, floor = beside ? c.bottom : k.top, x = ((t.left + t.right) / 2 - c.left) / scale, y = ((t.bottom + floor) / 2 - c.top) / scale;
+  const half = Math.min(x - 60, clamp((beside ? t.width : c.width) / scale * .42, 180, 330)), tall = clamp((floor - t.bottom) / scale / 2 - 50, 60, 170);
+  ships = [{ x: x - half, y: y + tall * .6, hits: 0 }, { x: x + half, y: y + tall * .25, hits: 0 }];
+  const miss = { x: x + half - 85, y: y - tall * .55 };
+  planets = [planet(x - 15, y + tall * .3, Math.min(68, tall * .6), 'sun'), planet(miss.x, miss.y, 30, 0)];
+  planets.forEach(p => { p.show = p.r; p.ring = false });
+  trails = [[], []]; fx = []; fading = []; ball = null;
+  for (let q = .12; q <= .93; q += .02) trails[0].push({ x: (1 - q) ** 2 * ships[0].x + 2 * q * (1 - q) * (x - 60) + q * q * miss.x, y: (1 - q) ** 2 * ships[0].y + 2 * q * (1 - q) * (y - tall * 1.7) + q * q * miss.y });
+  showHits();
+}
+const watch = new ResizeObserver(() => { fit(phase === 'menu'); if (phase === 'menu') pose() });
+fit(true); pose(); watch.observe(stage);
+document.fonts.ready.then(() => { if (phase === 'menu') pose() });
+
+let before = performance.now(), owed = 0;
+function frame(now) {
+  const dt = Math.min(.1, (now - before) / 1000); before = now; time += dt;
+  if (phase === 'fly') {
+    owed += dt;
+    while (owed >= DT && phase === 'fly') {
+      owed -= DT; const end = tick(ball);
+      trails[turn].push({ x: ball.x, y: ball.y });
+      if (ball.bounced) beep(480, 400, .07, 'square', .06);
+      if (end) land(end);
+    }
+  } else if (phase === 'think' || phase === 'settle') {
+    wait -= dt;
+    if (wait <= 0) {
+      const winner = ships.findIndex(s => s.hits >= WIN);
+      if (phase === 'think') { aims[1] = plan; fire() }
+      else if (winner >= 0) finish(winner);
+      else { turn = 1 - turn; nextTurn() }
+    }
+  }
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
