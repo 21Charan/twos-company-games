@@ -85,6 +85,7 @@ $('apart').onclick = async () => {
   } catch { waiting(OFFLINE) }
 };
 const OFFLINE = 'Could not connect. Check your internet and try again.';
+const BLOCKED = 'The two devices could not reach each other. Put both on the same Wi-Fi, or switch one to mobile data, and try again.';
 function enter(code = '') { chosen = null; $('st').textContent = "Join a friend's game"; $('typed').value = code; panel('enter'); if (!code) $('typed').focus() }
 $('code').hidden = inClaude; $('code').onclick = () => enter();
 $('enter').onsubmit = async e => {
@@ -92,7 +93,7 @@ $('enter').onsubmit = async e => {
   const code = $('typed').value.trim().toUpperCase(); if (code.length !== 4) return $('typed').focus();
   waiting('Joining the game.');
   try { await link.join(code); if (!$('sheet').open) return link.close(); net.room = link.room; net.state = 'linking'; net.since = 0 }
-  catch (err) { link.close(); waiting(err.type === 'peer-unavailable' ? 'No game with that code. Check the four letters with your friend.' : OFFLINE) }
+  catch (err) { link.close(); waiting(err.type === 'peer-unavailable' ? 'No game with that code. Check the four letters with your friend.' : err.type === 'timeout' ? BLOCKED : OFFLINE) }
 };
 document.querySelectorAll('.shut').forEach(b => b.onclick = () => $('sheet').close());
 $('sheet').addEventListener('close', () => { if (net.state !== 'idle' && !net.with) net.leave() });
