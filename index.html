@@ -4,29 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Two's Company Games</title>
-<meta name="description" content="Three small games for two players, on one screen or on your own phones.">
-<meta name="claude:search" content="Two's Company Games is a small arcade of three two-player games. Catch Yourself Game is a garden chase where you rope your rival, Near Miss Game is a turn-based space duel where misses become planets, and Full Stop Game is a sliding puzzle duel between two hens on roller skates. Play on one screen or on two devices, or play each game alone. Clean white page with three illustrated game cards; party games, couch multiplayer, mini-games.">
+<meta name="description" content="Four small games for two players, on one screen or on your own phones.">
+<meta name="claude:search" content="Two's Company Games is a small arcade of four two-player games. Catch Yourself Game is a garden chase where you rope your rival, Near Miss Game is a turn-based space duel where misses become planets, Full Stop Game is a sliding puzzle duel between two hens on roller skates, and What Goes Around Game is a one-button duel between two frogs dodging crabs on a round island. Play on one screen or on two devices, or play each game alone. Clean white page with four illustrated game cards; party games, couch multiplayer, mini-games.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <style>
-#home{max-width:1180px;min-height:100%;margin:0 auto;padding:18px 24px 40px;display:grid;grid-template-rows:auto auto 1fr;gap:clamp(20px,4.5vh,44px);align-content:start}
+#home{max-width:1360px;min-height:100%;margin:0 auto;padding:18px 24px 40px;display:grid;grid-template-rows:auto auto 1fr;gap:clamp(20px,4.5vh,44px);align-content:start}
 #home header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 #home header strong{font-weight:800;font-size:19px;letter-spacing:-.02em}
 .hero h1{font-size:clamp(36px,5.4vw,64px)}
 .hero p{color:var(--mute);font-size:clamp(17px,1.6vw,20px);margin-top:10px}
 #open{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--yellow);color:#2b2000;border-radius:20px;padding:10px 10px 10px 20px;font-weight:600;margin-top:18px}
 #open button{background:#14171a;color:#fff}
-.games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.games{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 24px;align-items:start}
 .game canvas{width:100%;aspect-ratio:500/310;display:block;border-radius:24px}
-.game h2{font-size:26px;margin:18px 0 6px}
+.game h2{font-size:23px;margin:18px 0 6px}
 .game p{color:var(--mute);min-height:2.9em}
 .game div{display:flex;gap:10px;margin-top:14px}
-@media (max-width:760px){
+@media (max-width:1180px){.games{grid-template-columns:repeat(2,minmax(0,1fr))}.game h2{font-size:26px}.game p{min-height:0}}
+@media (max-width:640px){
   #home{padding:12px 18px 32px}
-  .games{grid-template-columns:minmax(0,1fr);gap:34px}
-  .game p{min-height:0}
+  .games{grid-template-columns:minmax(0,1fr)}
   .game button{flex:1}
   #home header strong{font-size:17px}
   #code{font-size:15px;padding:0 16px;white-space:nowrap}
@@ -34,12 +34,13 @@
 </style>
 <div id="home">
   <header><strong>Two's Company Games</strong><button id="code" hidden>Join with a code</button></header>
-  <div class="hero"><h1>Three games for two</h1><p>Share one screen, or play on your own phones.</p>
+  <div class="hero"><h1>Four games for two</h1><p>Share one screen, or play on your own phones.</p>
     <p id="open" hidden><span></span><button>Join</button></p></div>
   <main class="games">
     <section class="game" data-g="catch"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Catch Yourself Game</h2><p>Rope your rival before a past self gets you.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
     <section class="game" data-g="miss"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Near Miss Game</h2><p>Every miss becomes a planet that bends the next shot.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
     <section class="game" data-g="stop"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>Full Stop Game</h2><p>Two hens on skates, no brakes, and eggs everywhere.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
+    <section class="game" data-g="around"><canvas width="1000" height="620" aria-hidden="true"></canvas><h2>What Goes Around Game</h2><p>Dodge a crab and it runs round to your friend.</p><div><button class="main two">Two players</button><button class="one">Play alone</button></div></section>
   </main>
 </div>
 <style>
@@ -141,6 +142,7 @@
 <script src="catch.js"></script>
 <script src="miss.js"></script>
 <script src="stop.js"></script>
+<script src="around.js"></script>
 <script src="link.js"></script>
 <script src="play.js"></script>
 </body>

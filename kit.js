@@ -1,4 +1,4 @@
-// Shared by the three games: every board is a square of 1000 by 1000 units.
+// Shared by the games: every board is a square of 1000 by 1000 units.
 const SIZE = 1000, TAU = Math.PI * 2, GAMES = {};
 const TINT = ['#e8452f', '#ffc933'], DEEP = ['#a82c1a', '#d2930c']; // player one is red, player two is yellow
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), rand = (a, b) => a + Math.random() * (b - a);

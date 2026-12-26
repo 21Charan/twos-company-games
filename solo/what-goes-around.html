@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What Goes Around Game</title>
+<meta name="claude:search" content="What Goes Around Game is a one-button jumping game about a frog on a tiny round island. Crabs run in circles, so every crab you jump over comes back; land on one to turn it round for extra points. See how long you can last. Lilac sky, sandy island and palm trees; an endless arcade game in the style of a runner.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<style>
+body{overflow:hidden;touch-action:none;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:12px;padding:12px 16px 18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;text-align:center}
+main{display:grid;place-items:center;position:relative}
+canvas{display:block;border-radius:22px}
+#panel{position:absolute;inset:0;display:grid;place-items:center;padding:8px 16px;overflow:auto}
+#info{display:flex;justify-content:center;gap:24px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+#info span:last-child{color:var(--mute)}
+</style>
+<header>
+  <button id="exit" class="icon" aria-label="Back to all games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1>What Goes Around Game</h1>
+  <button id="sound" class="icon" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="cone" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+</header>
+<main id="stage">
+  <canvas id="c" role="img" aria-label="A frog on a round island, with crabs running around it"></canvas>
+  <section id="panel"><div class="card"><p id="title" class="big">Jump the crabs</p><p id="text">They run round the island and come back. Jumping over one is 1 point. Landing on one is 2, but it turns round and speeds up.</p><p id="keys"></p><button id="go" class="main">Start</button></div></section>
+</main>
+<p id="info"><span id="points">Score 0</span><span id="best"></span></p>
+<script src="../kit.js"></script>
+<script src="../around.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+let game = null, points = 0, best = 0;
+try { best = +localStorage.getItem('what-goes-around-best') || 0 } catch {}
+function show() { $('points').textContent = `Score ${points}`; $('best').textContent = `Best ${best}` }
+function play() {
+  points = 0; show(); $('panel').hidden = true; document.activeElement?.blur();
+  game = GAMES.around.make({ online: false, boss: true, local: [true], name: () => '', say() {}, send() {}, score(n) { points = n; show() }, end: finish });
+  game.start();
+}
+function finish() {
+  const record = points > best; if (record) { best = points; try { localStorage.setItem('what-goes-around-best', best) } catch {} }
+  show(); $('title').textContent = points === 1 ? '1 point' : `${points} points`; $('text').textContent = record ? 'Your best score yet.' : `Your best is ${best}.`;
+  $('keys').hidden = true; $('go').textContent = 'Play again'; $('panel').hidden = false; $('go').focus();
+}
+$('keys').textContent = GAMES.around.controls(true, matchMedia('(pointer:coarse)').matches);
+$('go').onclick = () => { wake(); play() };
+$('exit').onclick = () => parent === self ? location.href = '../index.html' : parent.postMessage('home', '*');
+$('sound').onclick = () => { loud = !loud; $('sound').classList.toggle('off', !loud); $('sound').setAttribute('aria-pressed', loud); $('sound').blur() };
+addEventListener('pointerdown', e => { if (!e.target.closest('button,.card')) { wake(); game?.pointer('down', { x: 0 }) } });
+addEventListener('keydown', e => { if ($('panel').hidden && !e.ctrlKey && !e.metaKey && !e.target.closest?.('button') && game.key(e.code, true)) e.preventDefault() });
+addEventListener('keyup', e => game?.key(e.code, false));
+addEventListener('blur', () => game?.release());
+function fit() {
+  const b = $('stage').getBoundingClientRect(), size = Math.max(180, Math.floor(Math.min(b.width, b.height)));
+  cv.style.width = cv.style.height = size + 'px'; cv.width = cv.height = Math.round(size * Math.min(2, devicePixelRatio || 1));
+}
+const watch = new ResizeObserver(fit); fit(); watch.observe($('stage')); show();
+let before = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - before) / 1000), s = cv.width / SIZE; before = now; g.setTransform(s, 0, 0, s, 0, 0);
+  if (game) { game.update(dt); game.draw(g, dt) } else GAMES.around.alone(g);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
